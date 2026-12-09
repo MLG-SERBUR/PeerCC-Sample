@@ -34,3 +34,4 @@ ClientUnity/Unity/PeerCCUnity/Assets/Plugins/WSA/x64/*.pdb
 ClientUnity/Unity/PeerCCUnity/Library
 ClientUnity/Unity/PeerCCUnity/UnityPackageManager
 ClientUnity/Unity/PeerCCUnity/UWP
+*.dll

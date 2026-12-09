@@ -37,6 +37,7 @@ using RTCIceCandidate = Org.Ortc.Adapter.RTCIceCandidate;
 #else
 using Org.WebRtc;
 using PeerConnectionClient.Utilities;
+using MediaElement = Windows.UI.Xaml.Controls.MediaElement;
 #endif
 
 namespace PeerConnectionClient.Signalling

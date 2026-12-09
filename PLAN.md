@@ -35,8 +35,8 @@ Done:
 - [x] Patch target/min 10.0.16299.0 to 10.0.15063.0
   (`Client/PeerConnectionClient.WebRtc.csproj`,
   `ClientCore/PeerConnectionClientCore.csproj`) — commit `75b68fb`
-- [x] Pin WebRTC 1.62.1.1-Beta to 1.71.0.9 (NuGet `WebRTC`, Jul 13
-  2019, m71, uap10.0, ARM, no ARM64) — commit `75b68fb`
+- [x] Restore the Core project to WebRTC 1.62.1.1-Beta, which matches
+  the legacy `Org.WebRtc` types used by its source; ARM build pending
 - [x] Remove Unity-only PostBuildEvent from ClientCore — commit `75b68fb`
 - [x] Patch manifest Min/MaxVersionTested to 10.0.15063.0
   (`Client/Package.WebRtc.appxmanifest`) — commit `75b68fb`
@@ -50,7 +50,7 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
 
 - [ ] VS2017 Debug ARM build of `PeerConnectionClient.WebRtc.sln`
   (not ARM64); also build Debug/x86 once for the PC peer
-- [ ] NuGet restore works for WebRTC 1.71.0.9 / NETCore.UWP 5.0.0
+- [ ] NuGet restore works for WebRTC 1.62.1.1-Beta / NETCore.UWP 5.0.0
   (watch for: HockeySDK.WINRT 4.1.5 restore failure — remove it and
   its HockeyApp calls only if restore fails; CS0012 — fix with the
   explicit `Windows.WinMD` facade reference, as in vrc-osc-scaler-uwp)
