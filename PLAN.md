@@ -1,0 +1,217 @@
+# Plan — UWP XMPP client for Windows 10 Mobile
+
+Goal: a UWP XMPP client that runs on Windows 10 Mobile build 15254
+(Lumia, sideloaded), built with VS2017 on the user's PC. Voice calls
+first, video calls later.
+
+Repo: [MLG-SERBUR/PeerCC-Sample](https://github.com/MLG-SERBUR/PeerCC-Sample)
+(fork of `webrtc-uwp/PeerCC-Sample`), branch
+`vs2017-w10m-15254-spike`.
+
+Spike runbook (step-by-step build / deploy / call test, do not duplicate
+it here): `~/workspace/xmpp-phone-spike/peercc-vs2017/RUNBOOK.md`
+(local working copy; also kept alongside this file in the workspace).
+
+## Maintenance rule — read this first
+
+This file is the source of truth for what is done vs pending in this
+project. When an item is implemented, verify it by searching the
+codebase for the actual code or config (not by asking, not from memory),
+then remove it from the pending list or mark it `[x]` with the commit
+SHA that did it. Do not leave implemented items pending. Do not mark
+anything done that has not been verified in the code, built, or tested
+on the device where the item says so.
+
+## 1. PeerCC spike (this repo)
+
+Tests the biggest unknown first: does the `Org.WebRtc` audio/video
+path work on Lumia hardware on build 15254? PeerCC-to-PeerCC only.
+No XMPP, no Jingle, no VoIP integration in this spike.
+
+Done:
+
+- [x] Fork `webrtc-uwp/PeerCC-Sample` under MLG-SERBUR, branch
+  `vs2017-w10m-15254-spike` — commit `75b68fb`
+- [x] Patch target/min 10.0.16299.0 to 10.0.15063.0
+  (`Client/PeerConnectionClient.WebRtc.csproj`,
+  `ClientCore/PeerConnectionClientCore.csproj`) — commit `75b68fb`
+- [x] Pin WebRTC 1.62.1.1-Beta to 1.71.0.9 (NuGet `WebRTC`, Jul 13
+  2019, m71, uap10.0, ARM, no ARM64) — commit `75b68fb`
+- [x] Remove Unity-only PostBuildEvent from ClientCore — commit `75b68fb`
+- [x] Patch manifest Min/MaxVersionTested to 10.0.15063.0
+  (`Client/Package.WebRtc.appxmanifest`) — commit `75b68fb`
+
+Verification note: the patched files were read back from GitHub after
+push (branch at `75b68fb`, files show 15063 and WebRTC 1.71.0.9,
+PostBuildEvent count 0). VS2017 build and Lumia test were NOT verified
+here — no build or phone run was done in the sandbox.
+
+Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
+
+- [ ] VS2017 Debug ARM build of `PeerConnectionClient.WebRtc.sln`
+  (not ARM64); also build Debug/x86 once for the PC peer
+- [ ] NuGet restore works for WebRTC 1.71.0.9 / NETCore.UWP 5.0.0
+  (watch for: HockeySDK.WINRT 4.1.5 restore failure — remove it and
+  its HockeyApp calls only if restore fails; CS0012 — fix with the
+  explicit `Windows.WinMD` facade reference, as in vrc-osc-scaler-uwp)
+- [ ] Deploy to Lumia 15254 (Developer Mode on, USB, VS2017 target
+  Device, F5; fallback: Device Portal sideload of ARM Debug .appxbundle)
+- [ ] PeerCC call test, go/no-go a–f from runbook §5, via
+  `Server/peerconnection_server.exe` on a separate LAN PC, port 8888:
+  - [ ] (a) App launches, no "Failed to obtain access to multimedia
+    devices!" dialog
+  - [ ] (b) Camera/mic listed in settings
+  - [ ] (c) Both peers Connect and see each other in the peer list
+  - [ ] (d) Call connects, audio both ways
+  - [ ] (e) Video both ways, fps shown
+  - [ ] (f) Mute / camera toggles, hang-up, second call without restart
+- [ ] Record the go/no-go result here with the step and verbatim error
+  text if it fails
+
+Fallbacks, in order, if the spike fails:
+
+- [ ] Minimal fresh 15063 UWP app referencing WebRTC 1.71.0.9 directly
+  (blank UWP, target 15063 / min 15063 or 10240, same UWP GUID,
+  ApplicationDefinition, Windows.WinMD facade if CS0012), calling
+  `Org.WebRtc` PeerConnection directly — no PeerCC UI, no HockeyApp,
+  no PostBuildEvent, no Unity
+- [ ] If that also fails on the phone, the media engine itself is the
+  blocker: switch media to PJSIP (pjnath + pjmedia, skip SIP)
+
+## 2. XMPP base decision (after the spike passes)
+
+Do not decide this until the spike result is in. The spike result is
+the deciding evidence.
+
+- [ ] Spike GO: proceed to XMPP base work below
+- [ ] Spike NO-GO: stop, record result, use the fallbacks in §1 first
+
+Options, ranked:
+
+- [ ] Hybrid (ranked #1): fork UWPX for chat + build calls as a
+  separate native WinRT component around webrtc-uwp. Keeps the only
+  working UWP XMPP chat stack; isolates the media engine, which
+  cannot live in managed C# at min 15063.
+- [ ] Fresh 15063 project reusing only UWPX's `XMPP_API`: cleaner
+  min downgrade (dodges the EF Core / Toolkit UI mess), but loses
+  UWPX's UI, storage, OMEMO and MUC — all must be rebuilt.
+- [ ] Build from scratch: only if the UWPX downgrade proves
+  impossible. Base on Waher.Networking.XMPP.UWP (unversioned
+  `uap10.0`, actively maintained, IoT-shaped, no Jingle) or SharpXMPP
+  (netstandard 1.6, basic client only). Never a bare rewrite.
+- [ ] Fork something else: dead end, no credible alternative fork
+  exists (Kaidan, Dino, Gajim, Psi, Monal, Siskin, Conversations,
+  Movim, Converse.js never targeted Windows Phone / WinRT / UWP).
+
+## 3. UWPX downgrade (if the fork is chosen)
+
+UWPX: [UWPX/UWPX-Client](https://github.com/UWPX/UWPX-Client),
+archived Jan 29, 2024, last push Jan 8, 2023, MPL-2.0. Hand-rolled
+XMPP stack, MUC / MAM (experimental) / carbons / push / OMEMO
+(experimental). No Jingle — Jingle XEP-0166 is in its ToDo list.
+Current master min is 18362; PR #101 (Jan 2, 2020) raised min
+15063 to 16299 as a toolchain/SDK bump, not a proven API requirement.
+
+- [ ] Lower min 18362 to 15063 in all projects (target can stay
+  18362+; target and min are independent)
+- [ ] Downgrade Microsoft.NETCore.UniversalWindowsPlatform 6.2.x
+  to 5.x
+- [ ] Remove EF Core 3.1, replace storage with sqlite-net-pcl
+  (already referenced in `Shared.csproj`) or Microsoft.Data.Sqlite
+- [ ] Downgrade Windows Community Toolkit 7.1.2 to 4.0.0, or drop
+  its controls (ListDetailsView, DataGrid, etc.) and reimplement
+- [ ] Keep WinUI 2.7 (requires Target ≥ 18362, Min ≥ 15063); do
+  NOT upgrade to WinUI 2.8 (Min ≥ 17763)
+- [ ] Downgrade DnsClient 1.6.1 or replace SRV lookup with WinRT
+  `Windows.Networking` DNS APIs
+- [ ] Audit every post-15063 WinRT API call; guard with
+  `ApiInformation` checks or replace
+- [ ] Debug ARM build installs and runs on Lumia 15254; chat
+  (login, roster, 1:1, MUC) works — milestone 1
+
+## 4. Known fixes in the UWPX fork
+
+- [ ] OMEMO #172: identity key signing does not match the spec.
+  UWPX signs with EdDSA over Curve25519 keys instead of XEdDSA over
+  Ed25519. Convert Curve25519 to Ed25519 before signing
+  (`KeyHelper.SignPreKey`); republish bundles; verify interop
+  against Conversations / Kaidan. Draft fix PR #173 was never merged.
+- [ ] MUC #34: changing the MUC subject disconnects the account
+- [ ] #166: ListDetailsView loses selection on reorder (may vanish
+  if the UI is rewritten or the Toolkit is downgraded)
+
+## 5. Calls — Jingle over XMPP, driving Org.WebRtc
+
+XMPP carries signalling only. Media is RTP / DTLS-SRTP. There is no
+maintained .NET Jingle library usable on the phone; write this layer.
+
+- [ ] Jingle signalling (XEP-0166 session, XEP-0167 RTP sessions,
+  XEP-0176 ICE-UDP, XEP-0293 RTP feedback) over the XMPP stack,
+  driving the `Org.WebRtc` peer connection
+- [ ] SDP ↔ Jingle mapping (reference logic: strophe.jingle /
+  sdp-jingle-json, MIT — JS, needs a C# port, not a drop-in)
+- [ ] Jingle Message Initiation, XEP-0353: `propose` to the bare JID
+  with exactly the media the following `session-initiate` will
+  carry, then `ringing` / `proceed` / `reject` / `retract` / `finish`
+- [ ] DTLS required — a call without DTLS is rejected by
+  Conversations
+- [ ] XEP-0215 External Service Discovery: STUN/TURN servers and
+  short-lived TURN credentials from the server
+- [ ] TURN server hosted (coturn or ejabberd / Prosody with
+  XEP-0215); peer-to-peer calls fail across most NATs without TURN
+- [ ] Conversations interop checklist — advertise all of:
+  `urn:xmpp:jingle:1`, `urn:xmpp:jingle:transports:ice-udp:1`,
+  `urn:xmpp:jingle:apps:rtp:1`, `urn:xmpp:jingle:apps:dtls:0`,
+  `urn:xmpp:jingle:apps:rtp:audio`
+- [ ] First audio call to Conversations through the server's TURN
+- [ ] VoipCallCoordinator with `ApiInformation` guards
+  (`SetupNewAcceptedCall` was backported to Mobile build 15235, so
+  it is present on 15254; `ReserveCallResourcesAsync` arrived in
+  1809 and is NOT available on the phone — use the old two-process
+  model, not single-process)
+- [ ] Background VoIP wake-up must be tested on 15254 — do not
+  assume it works; UWPX push relies on a WNS background task,
+  confirm it still wakes the phone before relying on it for
+  incoming calls
+
+## 6. Video later
+
+- [ ] Second `content` / track in the same Jingle session (video
+  is not a new call)
+- [ ] Camera capture, codec negotiation (VP8 / VP9 / H.264),
+  video UI, bandwidth handling
+
+## 7. Toolchain constraints
+
+- [ ] VS2017 on his PC — do not install extra components or
+  workloads to make the project work; adapt the project to his
+  existing setup
+- [ ] Windows 10 SDK target 10.0.15063.0, min 10.0.15063.0
+  (VS2022 cannot target 15063 as a UWP target; SDK 26100 and later
+  dropped ARM32 system libraries, so build with SDK 22621 or older
+  if VS2022 is ever used; VS2022 17.14 removed ARM32 .NET
+  debugging — pin 17.12 LTSC or deploy without the debugger)
+- [ ] ARM, not ARM64 — WebRTC 1.71.0.9 has no ARM64; Lumia is ARM32
+- [ ] Libraries at netstandard 1.4 or lower — netstandard 2.0 needs
+  min 16299 and is blocked on 15254 (Microsoft: UWP apps do not
+  support .NET Standard 2.0 on Windows 10 Mobile)
+- [ ] Sideload only — assume the Store no longer accepts new
+  Windows 10 Mobile submissions; deploy via Developer Mode /
+  Device Portal / `Add-AppxPackage`
+
+## 8. Dead ends — do not pursue
+
+- [ ] Any netstandard 2.0 package as a reference at min 15063
+  (XmppDotNet, SIPSorcery, NSec, EF Core 3.1, NETCore.UWP 6.x,
+  Toolkit 6+/7.x) — downgrade or replace, never force it
+- [ ] Min 16299 or higher — the app will not install on 15254
+- [ ] WinUI 2.8+ / Toolkit 7.x at min 15063
+- [ ] ARM64 builds for the phone
+- [ ] Hand-rolled RTP / ICE / DTLS — use webrtc-uwp (or PJSIP as
+  fallback); re-implementing WebRTC is out of scope
+- [ ] Jabber-Net / agsXMPP / Sharp.Xmpp (olibos) — .NET Framework
+  only, no UWP target
+- [ ] WebView / JS client for calls on the phone — no WebView2 on
+  Windows 10 Mobile; Linphone UWP is x64-only
+- [ ] Waiting for a maintained .NET Jingle library — none exists;
+  budget to write the Jingle layer
