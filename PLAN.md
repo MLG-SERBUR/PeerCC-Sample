@@ -57,7 +57,9 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
 - [ ] Deploy to Lumia 15254 (Developer Mode on, USB, VS2017 target
   Device, F5; fallback: Device Portal sideload of ARM Debug .appxbundle)
 - [ ] PeerCC call test, go/no-go a–f from runbook §5, via
-  `Server/peerconnection_server.exe` on a separate LAN PC, port 8888:
+  `Server/peerconnection_server.exe` on a separate LAN PC, port 8888.
+  Server install doc: `Server/README.md` — run instructions and the
+  official debug-runtime links if `VCRUNTIME140D.dll` is missing.
   - [ ] (a) App launches, no "Failed to obtain access to multimedia
     devices!" dialog
   - [ ] (b) Camera/mic listed in settings
