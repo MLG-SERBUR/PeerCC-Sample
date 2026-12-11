@@ -74,15 +74,54 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   `Server/peerconnection_server.exe` on a separate LAN PC, port 8888.
   Server install doc: `Server/README.md` — run instructions and the
   official debug-runtime links if `VCRUNTIME140D.dll` is missing.
-  - [ ] (a) App launches, no "Failed to obtain access to multimedia
-    devices!" dialog
-  - [ ] (b) Camera/mic listed in settings
-  - [ ] (c) Both peers Connect and see each other in the peer list
-  - [ ] (d) Call connects, audio both ways
-  - [ ] (e) Video both ways, fps shown
+  - [x] (a) App launches, no "Failed to obtain access to multimedia
+    devices!" dialog — confirmed on Lumia 15254, 2026-12-11: deploys
+    and runs, Connect button and available-peers UI visible, no
+    buttons tapped yet. Target 19041 / min 15063 package installs
+    and launches despite `DispatcherQueue` being absent on 15254;
+    `EventQueueMaker.Bind(CoreDispatcher)` path did not throw at
+    launch.
+  - [x] (b) Camera/mic listed in settings — yes, 2026-12-11
+  - [x] (c) Both peers Connect and see each other in the peer list
+    — 2026-12-11: phone connects to PC signalling server, PC peer
+    connects after loopback exemption
+    (`CheckNetIsolation.exe LoopbackExempt -a -n=<PackageFamilyName>`)
+  - [ ] (d) Call connects, audio both ways — call connects,
+    2026-12-11; audio both ways not yet explicitly confirmed
+  - [ ] (e) Video both ways, fps shown — video was being
+    transmitted, 2026-12-11; both-ways and fps not yet confirmed.
+    Note: something ate all RAM on the PC during the call, process
+    unconfirmed, user suspects `peerconnection_server.exe`
   - [ ] (f) Mute / camera toggles, hang-up, second call without restart
-- [ ] Record the go/no-go result here with the step and verbatim error
-  text if it fails
+- [x] Record the go/no-go result here — **GO, 2026-12-11.** Call
+  works, video works, PC peer to Lumia 15254, WebRTC 1.71.0.9 ARM.
+  RAM spike on PC during first call, process unconfirmed, possibly
+  unrelated; retest with Task Manager sorted by Memory if it recurs.
+  Audio both-ways, fps, mute/camera/hang-up/second-call details not
+  yet explicitly recorded.
+
+- [ ] Release ARM (.NET Native) build/deploy to Lumia — first attempt
+  2026-12-11 failed in ILC, `NUTC303B`: `IRTCDataChannel.Close()`
+  missing implementation on `RTCDataChannel` in generated
+  `McgInterop`. Cause, verified in WebRTC 1.71.0.9
+  `Org.webrtc.winmd` metadata: `RTCDataChannel` and
+  `RTCPeerConnection` are the only two runtime classes implementing
+  both an interface with `Close()` (`IRTCDataChannel` /
+  `IRTCPeerConnection`) and `Windows.Foundation.IClosable` (also
+  `Close()`), with two explicit implementations and no plain
+  `Close`. The .NET Native 1.0-era Mcg in NETCore.UWP 5.0.0
+  generates a projection missing one implementation; ILC then
+  rejects the type while computing compilation roots. Not our code:
+  no `DataChannel` reference in Conductor/MainViewModel, and
+  narrowing `Default.rd.xml` cannot help because
+  `RTCPeerConnection` itself has the same dual-`Close` shape and is
+  directly used. Fix attempt pushed 2026-12-11: NETCore.UWP
+  5.0.0 -> 5.3.10 in both projects (latest 5.x, .NET Native 1.6 /
+  Microsoft.Net.Native.Compiler 1.6.6, still pre-.NET Standard 2.0,
+  min stays 15063) — pending user restore + Release ARM rebuild.
+  Fallback if 5.3.10 Mcg fails the same way:
+  `UseDotNetNativeToolchain=false` for Release (sideload does not
+  require .NET Native; only Store submission did).
 
 Fallbacks, in order, if the spike fails:
 
@@ -99,7 +138,8 @@ Fallbacks, in order, if the spike fails:
 Do not decide this until the spike result is in. The spike result is
 the deciding evidence.
 
-- [ ] Spike GO: proceed to XMPP base work below
+- [x] Spike GO: proceed to XMPP base work below — GO recorded
+  2026-12-11, call and video work on Lumia
 - [ ] Spike NO-GO: stop, record result, use the fallbacks in §1 first
 
 Options, ranked:
