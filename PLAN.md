@@ -81,8 +81,11 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
     and launches despite `DispatcherQueue` being absent on 15254;
     `EventQueueMaker.Bind(CoreDispatcher)` path did not throw at
     launch.
-  - [ ] (b) Camera/mic listed in settings
+  - [x] (b) Camera/mic listed in settings — yes, 2026-12-11
   - [ ] (c) Both peers Connect and see each other in the peer list
+    — phone connects to PC signalling server, 2026-12-11; PC peer
+    still needs loopback exemption to reach the server on the same
+    PC
   - [ ] (d) Call connects, audio both ways
   - [ ] (e) Video both ways, fps shown
   - [ ] (f) Mute / camera toggles, hang-up, second call without restart
