@@ -93,8 +93,12 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
     Note: something ate all RAM on the PC during the call, process
     unconfirmed, user suspects `peerconnection_server.exe`
   - [ ] (f) Mute / camera toggles, hang-up, second call without restart
-- [ ] Record the go/no-go result here with the step and verbatim error
-  text if it fails
+- [x] Record the go/no-go result here — **GO, 2026-12-11.** Call
+  works, video works, PC peer to Lumia 15254, WebRTC 1.71.0.9 ARM.
+  RAM spike on PC during first call, process unconfirmed, possibly
+  unrelated; retest with Task Manager sorted by Memory if it recurs.
+  Audio both-ways, fps, mute/camera/hang-up/second-call details not
+  yet explicitly recorded.
 
 Fallbacks, in order, if the spike fails:
 
@@ -111,7 +115,8 @@ Fallbacks, in order, if the spike fails:
 Do not decide this until the spike result is in. The spike result is
 the deciding evidence.
 
-- [ ] Spike GO: proceed to XMPP base work below
+- [x] Spike GO: proceed to XMPP base work below — GO recorded
+  2026-12-11, call and video work on Lumia
 - [ ] Spike NO-GO: stop, record result, use the fallbacks in §1 first
 
 Options, ranked:
