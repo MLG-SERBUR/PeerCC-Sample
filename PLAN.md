@@ -100,6 +100,29 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   Audio both-ways, fps, mute/camera/hang-up/second-call details not
   yet explicitly recorded.
 
+- [ ] Release ARM (.NET Native) build/deploy to Lumia — first attempt
+  2026-12-11 failed in ILC, `NUTC303B`: `IRTCDataChannel.Close()`
+  missing implementation on `RTCDataChannel` in generated
+  `McgInterop`. Cause, verified in WebRTC 1.71.0.9
+  `Org.webrtc.winmd` metadata: `RTCDataChannel` and
+  `RTCPeerConnection` are the only two runtime classes implementing
+  both an interface with `Close()` (`IRTCDataChannel` /
+  `IRTCPeerConnection`) and `Windows.Foundation.IClosable` (also
+  `Close()`), with two explicit implementations and no plain
+  `Close`. The .NET Native 1.0-era Mcg in NETCore.UWP 5.0.0
+  generates a projection missing one implementation; ILC then
+  rejects the type while computing compilation roots. Not our code:
+  no `DataChannel` reference in Conductor/MainViewModel, and
+  narrowing `Default.rd.xml` cannot help because
+  `RTCPeerConnection` itself has the same dual-`Close` shape and is
+  directly used. Fix attempt pushed 2026-12-11: NETCore.UWP
+  5.0.0 -> 5.3.10 in both projects (latest 5.x, .NET Native 1.6 /
+  Microsoft.Net.Native.Compiler 1.6.6, still pre-.NET Standard 2.0,
+  min stays 15063) — pending user restore + Release ARM rebuild.
+  Fallback if 5.3.10 Mcg fails the same way:
+  `UseDotNetNativeToolchain=false` for Release (sideload does not
+  require .NET Native; only Store submission did).
+
 Fallbacks, in order, if the spike fails:
 
 - [ ] Minimal fresh 15063 UWP app referencing WebRTC 1.71.0.9 directly
