@@ -208,10 +208,16 @@ the deciding evidence.
 
 Options, ranked:
 
-- [ ] Hybrid (ranked #1): fork UWPX for chat + build calls as a
+- [x] Hybrid (ranked #1): fork UWPX for chat + build calls as a
   separate native WinRT component around webrtc-uwp. Keeps the only
   working UWP XMPP chat stack; isolates the media engine, which
-  cannot live in managed C# at min 15063.
+  cannot live in managed C# at min 15063. **Chosen by user
+  2026-12-11.** Fork created: MLG-SERBUR/UWPX-Client, branch
+  `w10m-15254` from upstream master `01fd577`, no PR. Downgrade
+  scope inventory started 2026-12-11 (projects, packages vs
+  min 15063 / NETCore.UWP 5.3.10, EF Core extent, Toolkit/WinUI
+  controls, DnsClient, manifest, post-15063 API scan, C#
+  language level, OMEMO crypto).
 - [ ] Fresh 15063 project reusing only UWPX's `XMPP_API`: cleaner
   min downgrade (dodges the EF Core / Toolkit UI mess), but loses
   UWPX's UI, storage, OMEMO and MUC — all must be rebuilt.
