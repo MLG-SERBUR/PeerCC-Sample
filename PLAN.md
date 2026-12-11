@@ -74,8 +74,13 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   `Server/peerconnection_server.exe` on a separate LAN PC, port 8888.
   Server install doc: `Server/README.md` — run instructions and the
   official debug-runtime links if `VCRUNTIME140D.dll` is missing.
-  - [ ] (a) App launches, no "Failed to obtain access to multimedia
-    devices!" dialog
+  - [x] (a) App launches, no "Failed to obtain access to multimedia
+    devices!" dialog — confirmed on Lumia 15254, 2026-12-11: deploys
+    and runs, Connect button and available-peers UI visible, no
+    buttons tapped yet. Target 19041 / min 15063 package installs
+    and launches despite `DispatcherQueue` being absent on 15254;
+    `EventQueueMaker.Bind(CoreDispatcher)` path did not throw at
+    launch.
   - [ ] (b) Camera/mic listed in settings
   - [ ] (c) Both peers Connect and see each other in the peer list
   - [ ] (d) Call connects, audio both ways
