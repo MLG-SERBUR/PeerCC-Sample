@@ -100,7 +100,7 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   Audio both-ways, fps, mute/camera/hang-up/second-call details not
   yet explicitly recorded.
 
-- [ ] Release ARM (.NET Native) build/deploy to Lumia — first attempt
+- [x] Release ARM (.NET Native) build/deploy to Lumia — resolved by dropping .NET Native for the spike, see end of this item — first attempt
   2026-12-11 failed in ILC, `NUTC303B`: `IRTCDataChannel.Close()`
   missing implementation on `RTCDataChannel` in generated
   `McgInterop`. Cause, verified in WebRTC 1.71.0.9
@@ -179,6 +179,13 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   rooting in Default.rd.xml, target 19041 contracts vs 1.6-era
   compiler), or take the fallback and disable .NET Native for
   Release. Decision pending user.
+  Decision 2026-12-11: Debug has .NET Native disabled
+  (`UseDotNetNativeToolchain` set only in Release x86/ARM/x64
+  property groups), and Debug ARM already deployed to the Lumia
+  with call + video working — that deploy stands as the verdict.
+  No further Release/.NET Native work for the spike; revisit in
+  the real XMPP app. NETCore.UWP 5.3.10 and direct WebRtc
+  reference in Client stay.
 
 Fallbacks, in order, if the spike fails:
 
