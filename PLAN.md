@@ -367,9 +367,20 @@ B ports MAM/OMEMO/avatars/etc, ends ahead on #166/#172.
 Master's only advantage is UI polish that does not survive
 15063 anyway.
 
-- [ ] Decision pending user: B (branch from v.0.22.0.0,
-  forward-port) vs A (downgrade master, steps above).
-  Recommendation: B.
+- [x] Decision: **B chosen by user 2026-12-11.** Branch
+  `v022-w10m-15254` created in MLG-SERBUR/UWPX-Client at
+  `ff75d6c`, no PR. Master-downgrade branch `w10m-15254` kept
+  untouched as reference. Milestone-1 prep started: strip dead
+  projects (legacy UI, Component_Tests, XMPP_API_IoT,
+  BackgroundSocket, Push_App_Server) + AppCenter, replace C++
+  AES_GCM with WinRT AesGcm, fix SCRAM-SHA-256, manifest
+  Min/Max 15063 + microphone, retarget 19041/min 15063,
+  LangVersion 7.3, NETCore.UWP 6.2.9 kept as-shipped for first
+  build test (pin 5.3.10 is fallback). Then user VS2017 Debug
+  ARM build/deploy, login/roster/1:1/MUC on Lumia. Forward
+  ports after milestone 1, in order: 2020 connection/disco
+  fixes, MAM + XEP-0359 (from v0.29/v0.30), OMEMO 0.8 library
+  + BouncyCastle 1.8.5 + XEdDSA fix, avatars/quotes/providers.
 
 ## 4. Known fixes in the UWPX fork
 
