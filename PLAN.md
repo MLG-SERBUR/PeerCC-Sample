@@ -138,6 +138,17 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   style, local E: paths) deleted and gitignored. Gate unchanged:
   restore with no `NU1605`, then Release ARM rebuild, before the
   5.3.10 verdict counts either way.
+  Third attempt 2026-12-11: `NU1605` gone, .NET Native 1.6.6
+  compiler actually ran
+  (`microsoft.net.native.compiler\1.6.6\tools\Microsoft.NetNative.targets`),
+  interop code generated — dual-`Close` `NUTC303B` did not recur.
+  New failure later in pipeline, after DispatchProxy proxy
+  generation: internal compiler error, `DummyModuleReference`
+  cannot cast to `IAssemblyReference`. Known VS2017-era stale
+  restore/build-state error, reported after target/min version
+  changes; documented remedy is close VS, clear NuGet caches,
+  delete `.vs`, `bin`/`obj` (here: `Output\`), restore, rebuild.
+  Pending that clean rebuild before any 5.3.10 verdict.
 
 Fallbacks, in order, if the spike fails:
 
