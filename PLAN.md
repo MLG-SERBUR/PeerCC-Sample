@@ -35,8 +35,13 @@ Done:
 - [x] Patch target/min 10.0.16299.0 to 10.0.15063.0
   (`Client/PeerConnectionClient.WebRtc.csproj`,
   `ClientCore/PeerConnectionClientCore.csproj`) — commit `75b68fb`
-- [x] Restore the Core project to WebRTC 1.62.1.1-Beta, which matches
-  the legacy `Org.WebRtc` types used by its source; ARM build pending
+- [x] Port to WebRTC 1.71.0.9, step 1: csproj only, Core WebRtc
+  1.62.1.1-Beta to 1.71.0.9, NETCore.UWP 5.0.0 and target/min 15063
+  kept — commit `d9f478f`. NuGet restore confirmed on his PC
+  2026-12-10: restore finished, package in cache with
+  `runtimes/win10-arm`, `win10-x86`, `win10-x64`, each
+  `Org.webrtc.dll` present. Code still uses the 1.62 API and will
+  not compile yet; port steps 2-4 pending below.
 - [x] Remove Unity-only PostBuildEvent from ClientCore — commit `75b68fb`
 - [x] Patch manifest Min/MaxVersionTested to 10.0.15063.0
   (`Client/Package.WebRtc.appxmanifest`) — commit `75b68fb`
@@ -50,10 +55,17 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
 
 - [ ] VS2017 Debug ARM build of `PeerConnectionClient.WebRtc.sln`
   (not ARM64); also build Debug/x86 once for the PC peer
-- [ ] NuGet restore works for WebRTC 1.62.1.1-Beta / NETCore.UWP 5.0.0
-  (watch for: HockeySDK.WINRT 4.1.5 restore failure — remove it and
-  its HockeyApp calls only if restore fails; CS0012 — fix with the
-  explicit `Windows.WinMD` facade reference, as in vrc-osc-scaler-uwp)
+- [ ] Port to WebRTC 1.71 API, step 2: Conductor skeleton
+  (`WebRtcLib.Setup`, hardcoded codec lists, `VideoCapturer.GetDevices`,
+  `RequestAccessForMediaCapture`), copying C# logic from
+  `webrtc-uwp/PeerCC` master, minus Callstats/Unity. Do not copy its
+  csproj, NETCore 6.x, or source Org.WebRtc reference.
+- [ ] Port step 3: SdpUtils m71 version (`SelectCodecs(int, int)`)
+  plus `CreatePeerConnection` (factory, `AddTrack`, `OnTrack` /
+  `OnRemoveTrack`, offer/answer)
+- [ ] Port step 4: MainViewModel event renames and
+  `MediaElementMaker.Bind`; app launches without the
+  `Media.CreateMedia()` REGDB_E_CLASSNOTREG crash
 - [ ] Deploy to Lumia 15254 (Developer Mode on, USB, VS2017 target
   Device, F5; fallback: Device Portal sideload of ARM Debug .appxbundle)
 - [ ] PeerCC call test, go/no-go a–f from runbook §5, via
