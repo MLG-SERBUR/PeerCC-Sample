@@ -238,22 +238,68 @@ XMPP stack, MUC / MAM (experimental) / carbons / push / OMEMO
 Current master min is 18362; PR #101 (Jan 2, 2020) raised min
 15063 to 16299 as a toolchain/SDK bump, not a proven API requirement.
 
-- [ ] Lower min 18362 to 15063 in all projects (target can stay
-  18362+; target and min are independent)
-- [ ] Downgrade Microsoft.NETCore.UniversalWindowsPlatform 6.2.x
-  to 5.x
-- [ ] Remove EF Core 3.1, replace storage with sqlite-net-pcl
-  (already referenced in `Shared.csproj`) or Microsoft.Data.Sqlite
-- [ ] Downgrade Windows Community Toolkit 7.1.2 to 4.0.0, or drop
-  its controls (ListDetailsView, DataGrid, etc.) and reimplement
-- [ ] Keep WinUI 2.7 (requires Target ≥ 18362, Min ≥ 15063); do
-  NOT upgrade to WinUI 2.8 (Min ≥ 17763)
-- [ ] Downgrade DnsClient 1.6.1 or replace SRV lookup with WinRT
-  `Windows.Networking` DNS APIs
-- [ ] Audit every post-15063 WinRT API call; guard with
-  `ApiInformation` checks or replace
-- [ ] Debug ARM build installs and runs on Lumia 15254; chat
-  (login, roster, 1:1, MUC) works — milestone 1
+Scope inventory done 2026-12-11 (GitHub API + NuGet package
+inspection, no clone): 14 projects, all min 18362, target
+22000 (UWPX_UI 22621), NETCore.UWP 6.2.14 everywhere.
+Ranked steps:
+
+- [ ] 1. Retarget + language pin (S, mechanical): all projects
+  target 19041/min 15063, NETCore.UWP 5.3.10, LangVersion 7.3;
+  rewrite `is not null` x110 (52 files) and target-typed `new()`
+  x2 for VS2017/C# 7.3; manifest TargetDeviceFamily Min/Max
+  15063 (currently placeholder 10.0.0.0), add `microphone`
+  capability (missing, needed for calls)
+- [ ] 2. Removals (S-M): AppCenter family 4.5.3 (dep floor
+  NETCore 6.2.8, service retired, ~14 files, stub helpers);
+  Microsoft.Bcl.AsyncInterfaces (1 use, `IAsyncDisposable` in
+  Manager); EF Core Tools; exclude Component_Tests and
+  XMPP_API_IoT from phone build
+- [ ] 3. Package downgrades (M-L, compile-error-driven):
+  Toolkit family 7.1.2 to 4.0.0 (verified `lib/uap10.0`);
+  remove Toolkit.Uwp.UI.Behaviors (no old version, 1 use
+  FadeHeaderBehavior) and Toolkit.Uwp.UI.Media (no old version,
+  AttachedCardShadow x22, toolkit AcrylicBrush x8,
+  BackdropBlurBrush x1 — replace); Portable.BouncyCastle
+  1.9.0 to 1.8.5 (netstandard1.3); sqlite-net-pcl 1.8.116 to
+  1.6.292 (1.7+ netstandard2.0-only; 1.6.292 has uap10.0 native
+  e_sqlite3); DnsClient 1.6.1 to 1.4.0 (same netstandard1.3
+  asset, drops Microsoft.Win32.Registry dep; single SRV site
+  in TcpConnection.cs). Keep: WinUI 2.7.0 (plain `lib/uap10.0`
+  asset, runtime on 15254 unproven — NavigationView x20,
+  Expander, InfoBadge, AnimatedVisualPlayer, Lottie),
+  Toolkit.Uwp.Notifications 7.1.2 (ships uap10.0.10240 asset),
+  NLog, Newtonsoft.Json, ZXing.Net, QRCoder (netstandard1.3
+  assets). Risk spots: MarkdownTextBlock x33, Loading x8,
+  ImageEx x5, ListDetailsView x4, Effects.Shadow x46, Implicit
+  animations x42
+- [ ] 4. OMEMO crypto swap (M): Easy-X25519 1.0.0 is
+  netstandard2.0-only, 2 call sites — replace with BouncyCastle
+  1.8.5 X25519. Same work item as #172: code feeds X25519
+  private key straight into Ed25519.Sign, verifies against
+  X25519 public key, no XEdDSA conversion anywhere. Fix =
+  proper XEdDSA. Test vectors in Component_Tests
+- [ ] 5. EF Core 3.1.27 to sqlite-net-pcl rewrite (L, biggest
+  chunk): MainDbContext 29 DbSets, 106 references / 51 files,
+  34 model files, [NotMapped] x175, Include-graph eager loading
+  via EF metadata (GetIncludePaths, 17 Include sites), change
+  tracking, LINQ-to-EF. No EF migrations (EnsureCreated + one
+  hand-rolled SQL migration). Landing pad exists:
+  Shared TSSQLiteConnection wraps sqlite-net. Fresh DB on phone
+  acceptable, no data migration
+- [ ] 6. Post-15063 API pass (M, runtime-driven): guards sparse
+  (10 ApiInformation uses). Unguarded candidates compile at
+  target 19041, fail at runtime on 15254: KeyboardAccelerator
+  (16299), platform AcrylicBrush/RevealBrush (16299),
+  WinUI BackdropMaterial, StoreContext (IAP), Composition
+  surface. Guard or remove; verify WinUI 2.7 controls on device
+- [ ] 7. VS2017 Debug ARM build installs and runs on Lumia
+  15254; chat (login, roster, 1:1, MUC) works — milestone 1.
+  Debug first; Release has UseDotNetNativeToolchain=true in
+  UWPX_UI + Component_Tests, expect Mcg trouble like PeerCC.
+  Unknowns only build/device settles: WinUI 2.7 runtime,
+  Toolkit 4.0 API deltas, Notifications 10240 asset completeness,
+  BouncyCastle 1.8.5 API, sqlite native ARM load, DnsClient SRV
+  on phone stack, WNS push + timer background task on 15254
 
 ## 4. Known fixes in the UWPX fork
 
