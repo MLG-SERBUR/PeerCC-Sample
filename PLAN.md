@@ -149,6 +149,19 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   changes; documented remedy is close VS, clear NuGet caches,
   delete `.vs`, `bin`/`obj` (here: `Output\`), restore, rebuild.
   Pending that clean rebuild before any 5.3.10 verdict.
+  Same `DummyModuleReference` error reported again 2026-12-11.
+  Next hypothesis, from WebRTC 1.71.0.9 package contents: its
+  `build/native/webrtc.winuwp.targets` adds the
+  `Org.WebRtc.winmd` reference (Implementation `Org.WebRtc.dll`)
+  and native-dll copy path only to the project directly
+  referencing the package — ClientCore. Client had no direct
+  WebRtc reference, only the ClientCore project reference, so
+  .NET Native closure in the app project may hold an unresolved
+  module reference for `Org.WebRtc`. Fix attempt pushed
+  2026-12-11: direct `WebRtc` 1.71.0.9 PackageReference added to
+  Client csproj, matching ClientCore. Pending pull + restore +
+  Release ARM rebuild; NuGet cache clear remains the queued
+  remedy if the error persists unchanged.
 
 Fallbacks, in order, if the spike fails:
 
