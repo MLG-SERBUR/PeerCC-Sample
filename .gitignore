@@ -35,3 +35,4 @@ ClientUnity/Unity/PeerCCUnity/Library
 ClientUnity/Unity/PeerCCUnity/UnityPackageManager
 ClientUnity/Unity/PeerCCUnity/UWP
 *.dll
+*.nuget.props
