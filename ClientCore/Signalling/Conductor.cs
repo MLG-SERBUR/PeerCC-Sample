@@ -739,7 +739,13 @@ namespace PeerConnectionClient.Signalling
                 }
             }
 #else
-            var videoCapturer = VideoCapturer.Create(_selectedVideoDevice?.Name, _selectedVideoDevice?.Id, false);
+            var videoCapturer = VideoCapturer.Create(new VideoCapturerCreationParameters
+            {
+                Factory = _factory,
+                Name = _selectedVideoDevice?.Name,
+                Id = _selectedVideoDevice?.Id,
+                EnableMrc = false
+            });
 #if ENABLE_VIDEO_PROCESSING
             ((VideoCapturer)videoCapturer).OnVideoFrame += (IVideoFrameBufferEvent evt) =>
             {
