@@ -202,7 +202,14 @@ maintained .NET Jingle library usable on the phone; write this layer.
 - [ ] VS2017 on his PC — do not install extra components or
   workloads to make the project work; adapt the project to his
   existing setup
-- [ ] Windows 10 SDK target 10.0.15063.0, min 10.0.15063.0
+- [ ] Windows 10 SDK target 10.0.19041.0, min 10.0.15063.0
+  (target raised 2026-12-11, commits `cf104d1`/`36ea604`: Org.WebRtc
+  1.71 `EventQueueMaker.Bind` overload references `DispatcherQueue`,
+  absent from the 15063 contract, CS7069 at target 15063. Min stays
+  15063 so it still installs on 15254; runtime on Lumia unproven.
+  `VideoCapturer.Create` in the NuGet winmd takes a
+  `VideoCapturerCreationParameters` object, not 3 args, fixed in
+  `8c9f7e1`.)
   (VS2022 cannot target 15063 as a UWP target; SDK 26100 and later
   dropped ARM32 system libraries, so build with SDK 22621 or older
   if VS2022 is ever used; VS2022 17.14 removed ARM32 .NET
