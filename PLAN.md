@@ -127,10 +127,17 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   reference still `>= 5.0.0` while ClientCore was `>= 5.3.10`, and
   ILC path unchanged (`NetNative\15.0.24211`). App project decides
   the .NET Native compiler, so old Mcg ran again and `NUTC303B`
-  repeated. Local `Client/project.json` must read 5.3.10 (branch
-  head already does, `9cf9b57`), stale `Client/project.lock.json`
-  deleted, solution restored with no `NU1605`, before the 5.3.10
-  verdict counts either way.
+  repeated. Then VS migrated Client from `project.json` to
+  PackageReference (`9f94333`, merges `e58fe5c`/`1d8e099`):
+  `Client/Backup/project.json` carries 5.3.10 but the migrated
+  csproj PackageReference landed at 5.0.0, keeping the downgrade.
+  Bump re-applied 2026-12-11 in
+  `Client/PeerConnectionClient.WebRtc.csproj` (5.0.0 -> 5.3.10,
+  matching ClientCore), stale committed restore artifact
+  `Client/PeerConnectionClient.WebRtc.nuget.props` (ProjectJson
+  style, local E: paths) deleted and gitignored. Gate unchanged:
+  restore with no `NU1605`, then Release ARM rebuild, before the
+  5.3.10 verdict counts either way.
 
 Fallbacks, in order, if the spike fails:
 
