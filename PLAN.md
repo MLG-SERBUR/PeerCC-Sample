@@ -122,6 +122,15 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   Fallback if 5.3.10 Mcg fails the same way:
   `UseDotNetNativeToolchain=false` for Release (sideload does not
   require .NET Native; only Store submission did).
+  Second attempt 2026-12-11 did not test 5.3.10: restore reported
+  `NU1605` downgrade 5.3.10 -> 5.0.0, graph showing Client direct
+  reference still `>= 5.0.0` while ClientCore was `>= 5.3.10`, and
+  ILC path unchanged (`NetNative\15.0.24211`). App project decides
+  the .NET Native compiler, so old Mcg ran again and `NUTC303B`
+  repeated. Local `Client/project.json` must read 5.3.10 (branch
+  head already does, `9cf9b57`), stale `Client/project.lock.json`
+  deleted, solution restored with no `NU1605`, before the 5.3.10
+  verdict counts either way.
 
 Fallbacks, in order, if the spike fails:
 
