@@ -82,12 +82,16 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
     `EventQueueMaker.Bind(CoreDispatcher)` path did not throw at
     launch.
   - [x] (b) Camera/mic listed in settings — yes, 2026-12-11
-  - [ ] (c) Both peers Connect and see each other in the peer list
-    — phone connects to PC signalling server, 2026-12-11; PC peer
-    still needs loopback exemption to reach the server on the same
-    PC
-  - [ ] (d) Call connects, audio both ways
-  - [ ] (e) Video both ways, fps shown
+  - [x] (c) Both peers Connect and see each other in the peer list
+    — 2026-12-11: phone connects to PC signalling server, PC peer
+    connects after loopback exemption
+    (`CheckNetIsolation.exe LoopbackExempt -a -n=<PackageFamilyName>`)
+  - [ ] (d) Call connects, audio both ways — call connects,
+    2026-12-11; audio both ways not yet explicitly confirmed
+  - [ ] (e) Video both ways, fps shown — video was being
+    transmitted, 2026-12-11; both-ways and fps not yet confirmed.
+    Note: something ate all RAM on the PC during the call, process
+    unconfirmed, user suspects `peerconnection_server.exe`
   - [ ] (f) Mute / camera toggles, hang-up, second call without restart
 - [ ] Record the go/no-go result here with the step and verbatim error
   text if it fails
