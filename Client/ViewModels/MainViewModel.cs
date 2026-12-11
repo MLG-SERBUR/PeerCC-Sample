@@ -30,6 +30,9 @@ using PeerConnectionClient.Model;
 using PeerConnectionClient.MVVM;
 using PeerConnectionClient.Signalling;
 using PeerConnectionClient.Utilities;
+using Windows.Foundation;
+using Windows.Devices.Enumeration;
+using Windows.Media.Devices;
 #if ORTCLIB
 using Org.Ortc;
 using Org.Ortc.Adapter;
@@ -38,7 +41,9 @@ using PeerConnectionClient.Ortc.Utilities;
 using CodecInfo = Org.Ortc.RTCRtpCodecCapability;
 using MediaVideoTrack = Org.Ortc.MediaStreamTrack;
 using MediaAudioTrack = Org.Ortc.MediaStreamTrack;
-using FrameCounterHelper= PeerConnectionClient.Ortc.OrtcStatsManager;
+using FrameCounterHelper = PeerConnectionClient.Ortc.OrtcStatsManager;
+using MediaDevice = PeerConnectionClient.Ortc.MediaDevice;
+using UseMediaStreamTrack = Org.Ortc.IMediaStreamTrack;
 #endif
 
 
@@ -84,8 +89,22 @@ namespace PeerConnectionClient.ViewModels
             LoadHockeyAppSettings();
 
             Conductor.Instance.VideoLoopbackEnabled = _videoLoopbackEnabled;
-
-            Conductor.Instance.Initialize(uiDispatcher);
+            Conductor.RequestAccessForMediaCapture().AsTask().ContinueWith(antecedent =>
+            {
+                if (antecedent.Result)
+                {
+                    Conductor.Instance.Initialize(uiDispatcher);
+                }
+                else
+                {
+                    RunOnUiThread(async () =>
+                    {
+                        var msgDialog = new MessageDialog(
+                            "Failed to obtain access to multimedia devices!");
+                        await msgDialog.ShowAsync();
+                    });
+                }
+            });
         }
 
         private void Conductor_Initialized(bool succeeded)
@@ -99,7 +118,7 @@ namespace PeerConnectionClient.ViewModels
                 RunOnUiThread(async () =>
                 {
                     var msgDialog = new MessageDialog(
-                        "Failed to obtain access to multimedia devices!");
+                        "Failed to initialize WebRTC library!");
                     await msgDialog.ShowAsync();
                 });
             }
@@ -216,22 +235,61 @@ namespace PeerConnectionClient.ViewModels
                     }
                 });
             });
-            MediaDevices.Singleton.OnDeviceChange += OnMediaDevicesChanged;
+            MediaDevices.Cast(MediaDevices.Singleton).OnDeviceChange += OnMediaDevicesChanged;
 #else
-            foreach (Conductor.MediaDevice videoCaptureDevice in Conductor.Instance.GetVideoCaptureDevices())
+            RunOnUiThread(async () =>
             {
-                if (savedVideoRecordingDeviceId != null && savedVideoRecordingDeviceId == videoCaptureDevice.Id)
+                foreach (Conductor.MediaDevice videoCaptureDevice in await Conductor.GetVideoCaptureDevices())
                 {
-                    SelectedCamera = videoCaptureDevice;
+                    if (savedVideoRecordingDeviceId != null && savedVideoRecordingDeviceId == videoCaptureDevice.Id)
+                    {
+                        SelectedCamera = videoCaptureDevice;
+                    }
+                    Cameras.Add(videoCaptureDevice);
                 }
-                Cameras.Add(videoCaptureDevice);
-            }
 
-            if (SelectedCamera == null && Cameras.Count > 0)
-            {
-                SelectedCamera = Cameras.First();
-            }
-            Conductor.Instance.OnMediaDevicesChanged += OnMediaDevicesChanged;
+                if (SelectedCamera == null && Cameras.Count > 0)
+                {
+                    SelectedCamera = Cameras.First();
+                }
+                Conductor.Instance.OnMediaDevicesChanged += OnMediaDevicesChanged;
+
+                foreach (DeviceInformation audioInput in await DeviceInformation.FindAllAsync(MediaDevice.GetAudioCaptureSelector()))
+                {
+                    Conductor.MediaDevice audioInputDevice = new Conductor.MediaDevice();
+                    audioInputDevice.Id = audioInput.Id;
+                    audioInputDevice.Name = audioInput.Name;
+
+                    if (savedAudioRecordingDeviceId != null && savedAudioRecordingDeviceId == audioInput.Id)
+                    {
+                        SelectedMicrophone = audioInputDevice;
+                    }
+                    Microphones.Add(audioInputDevice);
+                }
+
+                if (SelectedMicrophone == null && Microphones.Count > 0)
+                {
+                    SelectedMicrophone = Microphones.First();
+                }
+
+                foreach (var audioOutput in await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector()))
+                {
+                    Conductor.MediaDevice audioOutputDevice = new Conductor.MediaDevice();
+                    audioOutputDevice.Id = audioOutput.Id;
+                    audioOutputDevice.Name = audioOutput.Name;
+
+                    if (savedAudioPlayoutDeviceId != null && savedAudioPlayoutDeviceId == audioOutput.Id)
+                    {
+                        SelectedAudioPlayoutDevice = audioOutputDevice;
+                    }
+                    AudioPlayoutDevices.Add(audioOutputDevice);
+                }
+
+                if (SelectedAudioPlayoutDevice == null && AudioPlayoutDevices.Count > 0)
+                {
+                    SelectedAudioPlayoutDevice = AudioPlayoutDevices.First();
+                }
+            });
 #endif
 
             // Handler for Peer/Self video frame rate changed event
@@ -336,11 +394,10 @@ namespace PeerConnectionClient.ViewModels
 #if ORTCLIB
             Conductor.Instance.OnAddRemoteTrack += Conductor_OnAddRemoteTrack;
             Conductor.Instance.OnRemoveTrack += Conductor_OnRemoveTrack;
-            Conductor.Instance.OnAddLocalStream += Conductor_OnAddLocalStream;
 #else
-            Conductor.Instance.OnAddRemoteStream += Conductor_OnAddRemoteStream;
-            Conductor.Instance.OnRemoveRemoteStream += Conductor_OnRemoveRemoteStream;
-            Conductor.Instance.OnAddLocalStream += Conductor_OnAddLocalStream;
+            Conductor.Instance.OnAddRemoteTrack += Conductor_OnAddRemoteTrack;
+            Conductor.Instance.OnRemoveRemoteTrack += Conductor_OnRemoveRemoteTrack;
+            Conductor.Instance.OnAddLocalTrack += Conductor_OnAddLocalTrack;
 
             Conductor.Instance.OnConnectionHealthStats += Conductor_OnPeerConnectionHealthStats;
 #endif
@@ -408,7 +465,7 @@ namespace PeerConnectionClient.ViewModels
 
             // Prepare to list supported audio codecs
             AudioCodecs = new ObservableCollection<Conductor.CodecInfo>();
-            var audioCodecList = Conductor.Instance.GetAudioCodecs();
+            var audioCodecList = Conductor.GetAudioCodecs();
 
             // These are features added to existing codecs, they can't decode/encode real audio data so ignore them
             string[] incompatibleAudioCodecs = new string[] { "CN32000", "CN16000", "CN8000", "red8000", "telephone-event8000" };
@@ -417,7 +474,7 @@ namespace PeerConnectionClient.ViewModels
             VideoCodecs = new ObservableCollection<Conductor.CodecInfo>();
 
             // Order the video codecs so that the stable VP8 is in front.
-            var videoCodecList = Conductor.Instance.GetVideoCodecs().OrderBy(codec =>
+            var videoCodecList = Conductor.GetVideoCodecs().OrderBy(codec =>
             {
                 switch (codec.Name)
                 {
@@ -485,7 +542,6 @@ namespace PeerConnectionClient.ViewModels
                         SelectedVideoCodec = VideoCodecs.First();
                     }
                 }
-                
             });
             LoadSettings();
             RunOnUiThread(() =>
@@ -540,12 +596,37 @@ namespace PeerConnectionClient.ViewModels
         /// <param name="mediaType">The type of devices changed</param>
         private void OnMediaDevicesChanged(Conductor.MediaDeviceType mediaType)
         {
-            switch(mediaType)
+            RunOnUiThread(async () =>
             {
+                switch(mediaType)
+                {
                 case Conductor.MediaDeviceType.VideoCapture:
-                    RefreshVideoCaptureDevices(Conductor.Instance.GetVideoCaptureDevices());
+                    RefreshVideoCaptureDevices(await Conductor.GetVideoCaptureDevices());
                     break;
-            }
+                case Conductor.MediaDeviceType.AudioCapture:
+                    List<Conductor.MediaDevice> audioInputDevices = new List<Conductor.MediaDevice>();
+                    foreach (DeviceInformation audioInput in await DeviceInformation.FindAllAsync(MediaDevice.GetAudioCaptureSelector()))
+                    {
+                        Conductor.MediaDevice audioInputDevice = new Conductor.MediaDevice();
+                        audioInputDevice.Id = audioInput.Id;
+                        audioInputDevice.Name = audioInput.Name;
+                        audioInputDevices.Add(audioInputDevice);
+                    }
+                    RefreshAudioCaptureDevices(audioInputDevices);
+                    break;
+                case Conductor.MediaDeviceType.AudioPlayout:
+                    List<Conductor.MediaDevice> audioOutputDevices = new List<Conductor.MediaDevice>();
+                    foreach (var audioOutput in await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector()))
+                    {
+                        Conductor.MediaDevice audioOutputDevice = new Conductor.MediaDevice();
+                        audioOutputDevice.Id = audioOutput.Id;
+                        audioOutputDevice.Name = audioOutput.Name;
+                        audioOutputDevices.Add(audioOutputDevice);
+                    }
+                    RefreshAudioPlayoutDevices(audioOutputDevices);
+                    break;
+                }
+            });
         }
 #endif
         /// <summary>
@@ -643,14 +724,14 @@ namespace PeerConnectionClient.ViewModels
         /// Add remote track event handler.
         /// </summary>
         /// <param name="evt">Details about Media track event.</param>
-        private void Conductor_OnAddRemoteTrack(RTCTrackEvent evt)
+        private void Conductor_OnAddRemoteTrack(IRTCTrackEvent evt)
         {
             _peerVideoTrack = evt.Track;
             if (evt.Track != null && evt.Track.Kind == MediaStreamTrackKind.Video)
             {
-                Conductor.Instance.Media.AddVideoTrackMediaElementPair(_peerVideoTrack, _peerVideo, "PEER");
-                //var source = Media.CreateMedia().CreateMediaSource(_peerVideoTrack, "PEER");
-                //RunOnUiThread(() => { _peerVideo.SetMediaStreamSource(source); });
+#if FIXME
+                _peerVideoTrack.Element = Org.WebRtc.MediaElementMaker.Bind(PeerVideo);
+#endif
             }
 
             IsReadyToDisconnect = true;
@@ -660,53 +741,70 @@ namespace PeerConnectionClient.ViewModels
         /// Remove remote track event handler.
         /// </summary>
         /// <param name="evt">Details about Media track event.</param>
-        private void Conductor_OnRemoveTrack(RTCTrackEvent evt)
+        private void Conductor_OnRemoveTrack(IRTCTrackEvent evt)
         {
         }
 #else
         /// <summary>
-        /// Add remote stream event handler.
+        /// Add remote media track event handler.
         /// </summary>
-        private void Conductor_OnAddRemoteStream()
+        /// <param name="kind">Media track kind.</param>
+        private void Conductor_OnAddRemoteTrack(Org.WebRtc.IMediaStreamTrack track)
         {
             IsReadyToDisconnect = true;
         }
 
         /// <summary>
-        /// Remove remote stream event handler.
+        /// Remove remote media track event handler.
         /// </summary>
-        /// <param name="evt">Details about Media stream event.</param>
-        private void Conductor_OnRemoveRemoteStream()
+        /// <param name="kind">Media track kind.</param>
+        private void Conductor_OnRemoveRemoteTrack(Org.WebRtc.IMediaStreamTrack track)
         {
         }
 #endif
 
         /// <summary>
-        /// Add local stream event handler.
+        /// Add local edia track event handler.
         /// </summary>
-        /// <param name="evt">Details about Media stream event.</param>
-        private void Conductor_OnAddLocalStream()
+        /// <param name="kind">Media track kind.</param>
+        private void Conductor_OnAddLocalTrack(Org.WebRtc.IMediaStreamTrack track)
         {
-            RunOnUiThread(() =>
+#if ORTCLIB
+            if (track.Kind == MediaStreamTrackKind.Video)
+#else
+            if (track.Kind == "video")
+#endif
             {
-                if (_cameraEnabled)
+                RunOnUiThread(() =>
                 {
-                    Conductor.Instance.EnableLocalVideoStream();
-                }
-                else
+                    if (_cameraEnabled)
+                    {
+                        Conductor.Instance.EnableLocalVideoStream();
+                    }
+                    else
+                    {
+                        Conductor.Instance.DisableLocalVideoStream();
+                    }
+                });
+            }
+#if ORTCLIB
+            if (track.Kind == MediaStreamTrackKind.Audio)
+#else
+            if (track.Kind == "audio")
+#endif
+            {
+                RunOnUiThread(() =>
                 {
-                    Conductor.Instance.DisableLocalVideoStream();
-                }
-
-                if (_microphoneIsOn)
-                {
-                    Conductor.Instance.UnmuteMicrophone();
-                }
-                else
-                {
-                    Conductor.Instance.MuteMicrophone();
-                }
-            });
+                    if (_microphoneIsOn)
+                    {
+                        Conductor.Instance.UnmuteMicrophone();
+                    }
+                    else
+                    {
+                        Conductor.Instance.MuteMicrophone();
+                    }
+                });
+            }
         }
 
 #if !ORTCLIB
@@ -714,7 +812,7 @@ namespace PeerConnectionClient.ViewModels
         /// New connection health statistics received.
         /// </summary>
         /// <param name="stats">Connection health statistics.</param>
-        private void Conductor_OnPeerConnectionHealthStats(Conductor.PeerConnectionHealthStats stats)
+        private void Conductor_OnPeerConnectionHealthStats(string stats)
         {
             PeerConnectionHealthStats = stats; 
         }
@@ -893,67 +991,67 @@ namespace PeerConnectionClient.ViewModels
             set { SetProperty(ref _settingsButtonCommand, value); }
         }
 
-        private String _peerWidth;
+        private string _peerWidth;
 
         /// <summary>
         /// Peer video width.
         /// </summary>
-        public String PeerWidth
+        public string PeerWidth
         {
             get { return _peerWidth; }
             set { SetProperty(ref _peerWidth, value); }
         }
 
-        private String _peerHeight;
+        private string _peerHeight;
 
         /// <summary>
         /// Peer video height.
         /// </summary>
-        public String PeerHeight
+        public string PeerHeight
         {
             get { return _peerHeight; }
             set { SetProperty(ref _peerHeight, value); }
         }
 
-        private String _selfWidth;
+        private string _selfWidth;
 
         /// <summary>
         /// Self video width.
         /// </summary>
-        public String SelfWidth
+        public string SelfWidth
         {
             get { return _selfWidth; }
             set { SetProperty(ref _selfWidth, value); }
         }
 
-        private String _selfHeight;
+        private string _selfHeight;
 
         /// <summary>
         /// Self video height.
         /// </summary>
-        public String SelfHeight
+        public string SelfHeight
         {
             get { return _selfHeight; }
             set { SetProperty(ref _selfHeight, value); }
         }
 
-        private String _peerVideoFps;
+        private string _peerVideoFps;
 
         /// <summary>
         /// Frame rate per second for the peer's video.
         /// </summary>
-        public String PeerVideoFps
+        public string PeerVideoFps
         {
             get { return _peerVideoFps; }
             set { SetProperty(ref _peerVideoFps, value); }
         }
 
-        private String _selfVideoFps;
+        private string _selfVideoFps;
 
         /// <summary>
         /// Frame rate per second for the self video.
         /// </summary>
-        public String SelfVideoFps
+        public string SelfVideoFps
         {
             get { return _selfVideoFps; }
             set { SetProperty(ref _selfVideoFps, value); }
@@ -1189,6 +1287,7 @@ namespace PeerConnectionClient.ViewModels
                 {
                     return;
                 }
+                Conductor.Instance.TracingEnabled = value;
                 AppPerformanceCheck();
             }
         }
@@ -1259,9 +1358,10 @@ namespace PeerConnectionClient.ViewModels
                 var localSettings = ApplicationData.Current.LocalSettings;
                 localSettings.Values["SelectedCameraId"] = _selectedCamera.Id;
                 Conductor.Instance.SelectVideoDevice(_selectedCamera);
+
                 if (_allCapRes == null)
                 {
-                    _allCapRes = new ObservableCollection<String>();
+                    _allCapRes = new ObservableCollection<string>();
                 }
                 else
                 {
@@ -1278,15 +1378,16 @@ namespace PeerConnectionClient.ViewModels
                             Exception ex = resolutions.Exception;
                             while (ex is AggregateException && ex.InnerException != null)
                                 ex = ex.InnerException;
-                            String errorMsg = "SetSelectedCamera: Failed to GetVideoCaptureCapabilities (Error: " + ex.Message + ")";
+                            string errorMsg = "SetSelectedCamera: Failed to GetVideoCaptureCapabilities (Error: " + ex.Message + ")";
                             Debug.WriteLine("[Error] " + errorMsg);
                             var msgDialog = new MessageDialog(errorMsg);
                             await msgDialog.ShowAsync();
                             return;
                         }
+#if !ORTCLIB
                         if (resolutions.Result == null)
                         {
-                            String errorMsg = "SetSelectedCamera: Failed to GetVideoCaptureCapabilities (Result is null)";
+                            string errorMsg = "SetSelectedCamera: Failed to GetVideoCaptureCapabilities (Result is null)";
                             Debug.WriteLine("[Error] " + errorMsg);
                             var msgDialog = new MessageDialog(errorMsg);
                             await msgDialog.ShowAsync();
@@ -1322,6 +1423,7 @@ namespace PeerConnectionClient.ViewModels
                         {
                             SelectedCapResItem = defaultResolution?.ResolutionDescription;
                         }
+#endif
                     });
                     OnPropertyChanged("AllCapRes");
                 });
@@ -1353,6 +1455,7 @@ namespace PeerConnectionClient.ViewModels
                 {
                     var localSettings = ApplicationData.Current.LocalSettings;
                     localSettings.Values["SelectedMicrophoneId"] = _selectedMicrophone.Id;
+                    Conductor.Instance.SelectAudioCaptureDevice(_selectedMicrophone);
                 }
             }
         }
@@ -1382,6 +1485,7 @@ namespace PeerConnectionClient.ViewModels
                 {
                     var localSettings = ApplicationData.Current.LocalSettings;
                     localSettings.Values["SelectedAudioPlayoutDeviceId"] = _selectedAudioPlayoutDevice.Id;
+                    Conductor.Instance.SelectAudioPlayoutDevice(_selectedAudioPlayoutDevice);
                 }
             }
         }
@@ -1405,8 +1509,8 @@ namespace PeerConnectionClient.ViewModels
                 {
 #if ORTCLIB
                     Logger.InstallTelnetLogger(UInt16.Parse(_traceServerPort), _maxWaitForSocketToBeAvailable, true);
-                    Logger.SetLogLevel(Org.Ortc.Log.Level.Debug);
-                    Logger.SetLogLevel(Org.Ortc.Log.Component.OrtcLibWebrtc, Org.Ortc.Log.Level.Detail);
+                    Logger.SetLogLevel(Org.Ortc.Log.Component.All, Org.Ortc.Log.Level.Debug);
+                    Logger.SetLogLevel(Org.Ortc.Log.Component.Webrtc, Org.Ortc.Log.Level.Detail);
                     var message = "ORTC logging enabled, connect to TCP port " + _traceServerPort +
                                   " to receive log stream.";
 #else
@@ -1454,13 +1558,13 @@ namespace PeerConnectionClient.ViewModels
         {
 #if ORTCLIB
             StorageFolder logFolder = WebRTC.LogFolder();
-            String logFileName = WebRTC.LogFileName();
+            string logFileName = WebRTC.LogFileName();
 #else
-            StorageFolder logFolder = Conductor.Instance.LogFolder;
-            String logFileName = Conductor.Instance.LogFileName;
+            //StorageFolder logFolder = WebRTC.LogFolder;
+            //string logFileName = WebRTC.LogFileName;
 #endif
 
-            StorageFile logFile = await logFolder.GetFileAsync(logFileName);
+            StorageFile logFile = null;//await logFolder.GetFileAsync(logFileName);
 
             WebrtcLoggingFile = null; // Reset
 
@@ -1474,7 +1578,7 @@ namespace PeerConnectionClient.ViewModels
                 // Generate log file with timestamp
                 DateTime now = DateTime.Now;
                 object[] args = {now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second};
-                String targetFileName = string.Format("webrt_logging_{0}{1}{2}{3}{4}{5}", args);
+                string targetFileName = string.Format("webrt_logging_{0}{1}{2}{3}{4}{5}", args);
                 savePicker.SuggestedFileName = targetFileName;
 
                 savePicker.FileTypeChoices.Add("webrtc log", new List<string>() {".log"});
@@ -1573,23 +1677,23 @@ namespace PeerConnectionClient.ViewModels
             }
         }
 
-        private ObservableCollection<String> _allCapRes;
+        private ObservableCollection<string> _allCapRes;
 
         /// <summary>
         /// The list of all capture resolutions.
         /// </summary>
-        public ObservableCollection<String> AllCapRes
+        public ObservableCollection<string> AllCapRes
         {
-            get { return _allCapRes ?? (_allCapRes = new ObservableCollection<String>()); }
+            get { return _allCapRes ?? (_allCapRes = new ObservableCollection<string>()); }
             set { SetProperty(ref _allCapRes, value); }
         }
 
-        private String _selectedCapResItem;
+        private string _selectedCapResItem;
 
         /// <summary>
         /// The selected capture resolution.
         /// </summary>
-        public String SelectedCapResItem
+        public string SelectedCapResItem
         {
             get { return _selectedCapResItem; }
             set
@@ -1616,9 +1720,10 @@ namespace PeerConnectionClient.ViewModels
                             var settings = ApplicationData.Current.LocalSettings;
                             if (settings.Values["SelectedCapFPSItemFrameRate"] != null)
                             {
-                            selectedCapFpsFrameRate = (uint) settings.Values["SelectedCapFPSItemFrameRate"];
+                                selectedCapFpsFrameRate = (uint) settings.Values["SelectedCapFPSItemFrameRate"];
                             }
 
+#if !ORTCLIB
                             foreach (var fps in fpsList)
                             {
                                 if (selectedCapFpsFrameRate != 0 && fps.FrameRate == selectedCapFpsFrameRate)
@@ -1631,6 +1736,7 @@ namespace PeerConnectionClient.ViewModels
                                     defaultFps = fps;
                                 }
                             }
+#endif
                             SelectedCapFpsItem = defaultFps;
                         });
                     OnPropertyChanged("AllCapFps");
@@ -1663,7 +1769,6 @@ namespace PeerConnectionClient.ViewModels
                 if (SetProperty(ref _selectedCapFpsItem, value))
                 {
                     Conductor.Instance.VideoCaptureProfile = value;
-                    Conductor.Instance.UpdatePreferredFrameFormat();
 
                     var localSettings = ApplicationData.Current.LocalSettings;
                     localSettings.Values["SelectedCapFPSItemFrameRate"] = value?.FrameRate ?? 0;
@@ -1765,9 +1870,9 @@ namespace PeerConnectionClient.ViewModels
         /// <summary>
         /// Peer connection health statistics from WebRTC.
         /// </summary>
-        private Conductor.PeerConnectionHealthStats _peerConnectionHealthStats;
+        private string _peerConnectionHealthStats;
 
-        public Conductor.PeerConnectionHealthStats PeerConnectionHealthStats
+        public string PeerConnectionHealthStats
         {
             get { return _peerConnectionHealthStats; }
             set
@@ -1819,7 +1924,6 @@ namespace PeerConnectionClient.ViewModels
             set { SetProperty(ref _showLoopbackVideo, value); }
         }
 
-#if !UNITY
         private MediaElement _selfVideo;
 
         public MediaElement SelfVideo
@@ -1843,7 +1947,6 @@ namespace PeerConnectionClient.ViewModels
                 Conductor.Instance.PeerVideo = _peerVideo;
             }
         }
-#endif
 
 #endregion
 
@@ -2101,7 +2204,7 @@ namespace PeerConnectionClient.ViewModels
             // Default values:
             var configTraceServerIp = "127.0.0.1";
             var configTraceServerPort = "55000";
-            var peerCcServerIp = new ValidableNonEmptyString("40.74.241.212");
+            var peerCcServerIp = new ValidableNonEmptyString("127.0.0.1");
             var ntpServerAddress = new ValidableNonEmptyString("time.windows.com");
             var peerCcPortInt = 8888;
 
@@ -2149,10 +2252,6 @@ namespace PeerConnectionClient.ViewModels
                 configIceServers.Add(new IceServer("stun2.l.google.com:19302", IceServer.ServerType.STUN));
                 configIceServers.Add(new IceServer("stun3.l.google.com:19302", IceServer.ServerType.STUN));
                 configIceServers.Add(new IceServer("stun4.l.google.com:19302", IceServer.ServerType.STUN));
-                IceServer myTurn = new IceServer("turnserver3dstreaming.centralus.cloudapp.azure.com:5349", IceServer.ServerType.TURN);
-                myTurn.Credential = "3Dtoolkit072017";
-                myTurn.Username = "user";
-                configIceServers.Add(myTurn);
             }
 
             if (settings.Values["NTPServer"] != null && (string)settings.Values["NTPServer"] !="" )
@@ -2336,9 +2435,9 @@ namespace PeerConnectionClient.ViewModels
         {
             Debug.WriteLine("New NTP time: {0}", ntpTime);
 #if ORTCLIB
-            Org.Ortc.Ortc.NtpServerTime = ntpTime;
+            //Org.Ortc.OrtcLib.NtpServerTime = ntpTime;
 #else
-            Conductor.Instance.SynNTPTime(ntpTime);
+            //WebRTC.SynNTPTime(ntpTime);
 #endif
             NtpSyncInProgress = false;
         }
@@ -2365,7 +2464,7 @@ namespace PeerConnectionClient.ViewModels
                 IsDisconnecting = true;
                 await Conductor.Instance.DisconnectFromServer();
             }
-            Conductor.Instance.OnAppSuspending();
+            //Media.OnAppSuspending();
         }
 
         /// <summary>
@@ -2428,8 +2527,8 @@ namespace PeerConnectionClient.ViewModels
         /// </summary>
         private void ReportAppPerfData(object sender, object e)
         {
-            Conductor.Instance.CpuUsage = CPUData.GetCPUUsage();
-            Conductor.Instance.MemoryUsage = MEMData.GetMEMUsage();
+            //WebRTC.CpuUsage = CPUData.GetCPUUsage();
+            //WebRTC.MemoryUsage = MEMData.GetMEMUsage();
         }
     }
 }
