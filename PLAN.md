@@ -162,6 +162,13 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   Client csproj, matching ClientCore. Pending pull + restore +
   Release ARM rebuild; NuGet cache clear remains the queued
   remedy if the error persists unchanged.
+  Direct reference did not fix it: same error, same 92 modules,
+  2026-12-11. Next queued step is the full documented remedy —
+  clear all NuGet caches, close VS, delete `.vs` and `Output\`,
+  restore, rebuild — then a detailed-verbosity MSBuild log to
+  name the unresolved module if it still persists. Direct WebRtc
+  reference in Client stays regardless: app project should
+  reference the WinRT component it ships.
 
 Fallbacks, in order, if the spike fails:
 
