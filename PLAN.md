@@ -381,6 +381,22 @@ Master's only advantage is UI polish that does not survive
   ports after milestone 1, in order: 2020 connection/disco
   fixes, MAM + XEP-0359 (from v0.29/v0.30), OMEMO 0.8 library
   + BouncyCastle 1.8.5 + XEdDSA fix, avatars/quotes/providers.
+  Milestone-1 prep done 2026-12-11, branch head `7c8bf60`,
+  7 commits, no PR, read-back/grep verified only (no sandbox
+  build): `416b561` dead projects deleted (269 files incl IoT
+  UI rip in remaining projects, ZXing direct ref added),
+  `3836705` AppCenter removed (secret gone, settings toggles
+  remain inert), `c44b8de` AES_GCM C++ to WinRT AesGcm (callers
+  untouched, no C++ workload), `391b716` SCRAM-SHA-256 fixed
+  (RFC 7677 vector verified, PLAIN refused without TLS),
+  `e2984eb` manifest 15063 + microphone, `4cf33e1` retarget
+  19041/min 15063 + LangVersion 7.3 + WindowsMobile SDK refs
+  removed (VibratePress stubbed no-op), `7c8bf60` docs cleanup.
+  7 projects remain, all NETCore.UWP 6.2.9 as-shipped.
+  DnsClient 1.2.0/NLog 4.6.8 kept (netstandard1.3 assets,
+  restore confirms). Pre-existing missing items: seguiemj/
+  segmdl2 fonts, UWPX_UI_StoreKey.pfx; TemporaryKey.pfx may be
+  expired. Awaiting user VS2017 restore + Debug ARM deploy.
 
 ## 4. Known fixes in the UWPX fork
 
