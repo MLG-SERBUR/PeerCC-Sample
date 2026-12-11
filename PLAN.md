@@ -301,6 +301,76 @@ Ranked steps:
   BouncyCastle 1.8.5 API, sqlite native ARM load, DnsClient SRV
   on phone stack, WNS push + timer background task on 15254
 
+### Alternative compared 2026-12-11: revert to old UWPX base
+
+Verdict: old base wins, not close. Base on `v.0.22.0.0`
+(`ff75d6c`, 2019-12-21, "Goodbye Windows Mobile"), not v0.21.1:
+v0.22 still min 15063/target 17763, same packages as v0.21.1,
+plus MUC members list, direct invitations, XEP-0336. Actual
+raise was PR #101 `1a472fe` 2019-12-22 (min 15063 to 16299),
+merged 2020-01-02. Nothing after v0.22 installs on 15254.
+
+Old base state: VS2017-era solution (Format 12, VS15), 13
+projects, all target 17763/min 15063, ARM config, CI built
+x86|x64|ARM on vs2017-win2016. Toolkit uniformly 4.0.0 (the
+version master-downgrade targets), WinUI 2.1, storage
+sqlite-net-pcl 1.6.292 direct (20 models, 8 DB managers, zero
+EF Core), OMEMO via signal-protocol-pcl 2.2.0 (axolotl era,
+XEdDSA correct for its era), zero post-C#7.3 syntax in 768
+files. NETCore.UWP 6.2.9 as shipped — keep-as-shipped vs pin
+5.3.10 is a build-test decision (2 nuspec floors bite only if
+pinning: Toolkit Notifications 4.0.0, ColorCode.UWP).
+Dead weight: legacy `UWP XMPP Client` UI (219 files, sole
+Telerik consumer), Component_Tests, XMPP_API_IoT, AppCenter
+2.5.0 (strip, hardcoded secret), in-tree C++ AES_GCM project
+(replace with WinRT AesGcm, deletes only native project).
+WindowsMobile extension SDK refs in 4 projects, actual
+Windows.Phone use tiny. Manifest: no microphone (add), no
+push/background extension.
+
+Present at old base: MUC, carbons, chat states, receipts,
+bookmarks, disco, axolotl OMEMO 1:1, image receiving, spam
+filter. Absent, landed later: MAM (v0.30, 2021-01), real WNS
+push XEP-0357 (stable v0.35.1, needs author's push server +
+WNS identity — service-blocked on either base), OMEMO
+0.7/0.8 (v0.31/v0.38, incompatible with axolotl and modern
+clients), avatars XEP-0084 (v0.39), provider list (v0.33),
+quotes (v0.37), typing indicator (v0.34), incremental history
+(v0.28). Absent at both: in-band registration, blocking, CSI,
+caps, voice messages, usable HTTP upload, stream management
+(hard-disabled both). Bugs: #172 and #166 are master-only
+regressions; #34 both.
+
+Forward-port feasibility: entanglement cliff is EF rewrite
+(2020-12-28, v0.31), second cliff Toolkit 7 (2021-08-28).
+2020 work built on old architecture: MAM portable from
+v0.29/v0.30 (Data_Manager2 pattern + XEP-0359), 2020
+connection/disco/MUC fixes cherry-pickable, OMEMO 0.8 library
+contained behind IOmemoStorage (storage adapter + BouncyCastle
+1.8.5 + Easy-X25519 replacement + XEdDSA fix = same crypto
+work as master step 4, minus EF), avatars medium,
+providers/quotes/typing small. Never portable: Toolkit >=5
+UI, WinUI 2.7/Mica.
+
+Old-base security: STARTTLS TLS1.2 pinned, fine vs modern
+servers; SASL SCRAM-SHA-256 broken (name only, proof still
+SHA1 — preferred mechanism fails vs real SHA-256 servers,
+small fix or demote); cert hostname overwritten by SRV target
+(hosted domains may need InvalidName whitelist).
+
+Effort: first Lumia deploy A = steps 1-3 + EF rewrite (L)
+before app compiles, WinUI 2.7 runtime unknown. B = strip
+dead projects/AppCenter, NETCore decision, AES_GCM replace,
+SCRAM fix (S-M, tree built for this phone). Parity: A by
+construction minus downgrade breakage, #166/#172 remain;
+B ports MAM/OMEMO/avatars/etc, ends ahead on #166/#172.
+Master's only advantage is UI polish that does not survive
+15063 anyway.
+
+- [ ] Decision pending user: B (branch from v.0.22.0.0,
+  forward-port) vs A (downgrade master, steps above).
+  Recommendation: B.
+
 ## 4. Known fixes in the UWPX fork
 
 - [ ] OMEMO #172: identity key signing does not match the spec.
