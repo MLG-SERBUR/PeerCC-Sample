@@ -397,6 +397,20 @@ Master's only advantage is UI polish that does not survive
   restore confirms). Pre-existing missing items: seguiemj/
   segmdl2 fonts, UWPX_UI_StoreKey.pfx; TemporaryKey.pfx may be
   expired. Awaiting user VS2017 restore + Debug ARM deploy.
+  CI added 2026-12-11: `.github/workflows/build.yml` on
+  v022 branch, windows-2022/VS2022, restore + Debug ARM build
+  (target overridden to installed SDK 22621 in CI only, min
+  15063), self-signed sideload signing matching manifest
+  publisher, appx+cer+dependencies artifact. Green run
+  48866432420 after fixing: Pack target global-property leak,
+  setupFont PreBuildEvent $(SolutionDir) to
+  $(MSBuildProjectDirectory), Buffer ambiguity in SCRAM code,
+  StatusBar via reflection (no WindowsMobile extension SDK),
+  ManageBookmarks button/handler removed (page was legacy-UI
+  only; port bookmarks UI from master later), AppCenter Push
+  call removed. 0 errors, 4 warnings. NETCore.UWP 6.2.9
+  restore/build proven in CI. Awaiting Lumia install/runtime
+  test (Device Portal with artifact, or VS2017 deploy).
 
 ## 4. Known fixes in the UWPX fork
 
