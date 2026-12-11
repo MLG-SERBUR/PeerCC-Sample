@@ -55,17 +55,19 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
 
 - [ ] VS2017 Debug ARM build of `PeerConnectionClient.WebRtc.sln`
   (not ARM64); also build Debug/x86 once for the PC peer
-- [ ] Port to WebRTC 1.71 API, step 2: Conductor skeleton
-  (`WebRtcLib.Setup`, hardcoded codec lists, `VideoCapturer.GetDevices`,
-  `RequestAccessForMediaCapture`), copying C# logic from
-  `webrtc-uwp/PeerCC` master, minus Callstats/Unity. Do not copy its
-  csproj, NETCore 6.x, or source Org.WebRtc reference.
-- [ ] Port step 3: SdpUtils m71 version (`SelectCodecs(int, int)`)
-  plus `CreatePeerConnection` (factory, `AddTrack`, `OnTrack` /
-  `OnRemoveTrack`, offer/answer)
-- [ ] Port step 4: MainViewModel event renames and
-  `MediaElementMaker.Bind`; app launches without the
-  `Media.CreateMedia()` REGDB_E_CLASSNOTREG crash
+- [x] Port to WebRTC 1.71 API, steps 2-4: Conductor rewritten to
+  upstream `webrtc-uwp/PeerCC` m71 version minus Callstats/Unity
+  (`WebRtcLib.Setup`, `WebRtcFactory`, `AddTrack`, `OnTrack` /
+  `OnRemoveTrack`, hardcoded codec lists, health-stats stub)
+  — commit `d65ee29`; SdpUtils m71 version (`SelectCodecs(int, int)`)
+  — commit `1a82ec7`; MainViewModel upstream renames
+  (`OnAddLocalTrack` / `OnAddRemoteTrack` / `OnRemoveRemoteTrack`,
+  static codec/device getters, `RequestAccessForMediaCapture` before
+  `Initialize`, audio device enumeration) — commit `fbc28e2`.
+  Verified by reading pushed files back from GitHub and grepping for
+  old-API / Callstats strings (0 in the WebRtc path; `MediaVideoTrack`
+  remains only as an ORTCLIB-guarded alias). NOT build-verified:
+  VS2017 Debug ARM/x86 build is the next user action.
 - [ ] Deploy to Lumia 15254 (Developer Mode on, USB, VS2017 target
   Device, F5; fallback: Device Portal sideload of ARM Debug .appxbundle)
 - [ ] PeerCC call test, go/no-go a–f from runbook §5, via
