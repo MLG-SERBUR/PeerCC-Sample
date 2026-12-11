@@ -169,6 +169,16 @@ Pending — only the user can do these, on his PC / Lumia (runbook §3–§5):
   name the unresolved module if it still persists. Direct WebRtc
   reference in Client stays regardless: app project should
   reference the WinRT component it ships.
+  After NuGet cache clear + clean rebuild 2026-12-11, error
+  changed: `MCG0004:InternalAssert Assert Failed: field not
+  found during [UNKNOWN]`, right after interop generation,
+  before serialization. Stale state was part of previous error;
+  this is a deeper 1.6.6 Mcg assert, field unnamed in normal
+  verbosity. Options: detailed-verbosity log to name the field
+  (suspects: HockeySDK.WINRT 4.1.5, `Dynamic="Required All"`
+  rooting in Default.rd.xml, target 19041 contracts vs 1.6-era
+  compiler), or take the fallback and disable .NET Native for
+  Release. Decision pending user.
 
 Fallbacks, in order, if the spike fails:
 
