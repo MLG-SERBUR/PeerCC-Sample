@@ -415,6 +415,11 @@ Master's only advantage is UI polish that does not survive
   call removed. 0 errors, 4 warnings. NETCore.UWP 6.2.9
   restore/build proven in CI. Awaiting Lumia install/runtime
   test (Device Portal with artifact, or VS2017 deploy).
+  Local VS2017 Debug ARM build 2026-12-12: 6 projects built,
+  UWPX_UI compiled to exe, appx packaging failed APPX0108
+  expired TemporaryKey certificate. Own certificate needed
+  (Packaging tab Choose Certificate Create, publisher must
+  match manifest Publisher or update manifest to own CN).
 
 ## 4. Known fixes in the UWPX fork
 
