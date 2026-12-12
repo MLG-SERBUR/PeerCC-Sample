@@ -399,8 +399,12 @@ Master's only advantage is UI polish that does not survive
   expired. Awaiting user VS2017 restore + Debug ARM deploy.
   CI added 2026-12-11: `.github/workflows/build.yml` on
   v022 branch, windows-2022/VS2022, restore + Debug ARM build
-  (target overridden to installed SDK 22621 in CI only, min
-  15063), self-signed sideload signing matching manifest
+  (target SDK 22621 override initially; since 2026-12-12 CI
+  installs SDK 19041 and builds target 19041/min 15063, green
+  run 48990999385 — target 15063 rejected: post-15063 APIs
+  behind ApiInformation guards need newer contracts to
+  compile, min governs install), self-signed sideload signing
+  matching manifest
   publisher, appx+cer+dependencies artifact. Green run
   48866432420 after fixing: Pack target global-property leak,
   setupFont PreBuildEvent $(SolutionDir) to
