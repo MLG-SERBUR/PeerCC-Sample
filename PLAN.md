@@ -420,6 +420,9 @@ Master's only advantage is UI polish that does not survive
   expired TemporaryKey certificate. Own certificate needed
   (Packaging tab Choose Certificate Create, publisher must
   match manifest Publisher or update manifest to own CN).
+  2026-12-12: deployed to Lumia, runs to add-account screen.
+  WinUI 2.1/sqlite/StatusBar runtime on 15254 proven to that
+  point. Login/roster/1:1/MUC untested: no XMPP server yet.
 
 ## 4. Known fixes in the UWPX fork
 
